@@ -1,3 +1,5 @@
+**简体中文** | [English](TECHNICAL_DOC_EN.md)
+
 > **独立工程说明**：本项目是从 jMonkeyEngine 仓库中独立出来的独立 Gradle 工程，针对 jme3-core:3.10.0-beta3 构建，发布坐标为 `io.github.icyboxs:jme3-lwjgl3-vulkan`（二进制 jar，不发布源码）。窗口上下文实现为 `com.jme3.renderer.vulkan.window.VulkanContext`（旧类 `LwjglVulkanContext` 保留为 `@Deprecated` 别名）；`VulkanSystemDelegate`、`VulkanRuntimeOptions`、`VulkanBackend`、`VulkanLauncher` 均位于 `com.jme3.renderer.vulkan`；运行选项、属性开关和独立构建方式见 §34。
 
 # Vulkan 渲染后端技术文档（jMonkeyEngine）

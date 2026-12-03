@@ -1,4 +1,4 @@
-> **English version of [`TECHNICAL_DOC.md`](TECHNICAL_DOC.md).**
+[简体中文](README.md) | **English**
 
 > **Standalone project note**: This project is a standalone Gradle project extracted from the jMonkeyEngine repository, built against jme3-core:3.10.0-beta3, published as `io.github.icyboxs:jme3-lwjgl3-vulkan` (binary jar, no sources published). The window context is implemented by `com.jme3.renderer.vulkan.window.VulkanContext` (the old class `LwjglVulkanContext` is kept as a `@Deprecated` alias); `VulkanSystemDelegate`, `VulkanRuntimeOptions`, `VulkanBackend` and `VulkanLauncher` all live in `com.jme3.renderer.vulkan`; runtime options, property switches and standalone build instructions are in §34.
 
