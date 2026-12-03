@@ -1,0 +1,15 @@
+MaterialDef SamplerArray {
+    // 用于验证 uniform sampler2D Tex[4]（采样器数组）的完整链路：
+    // 反射 descriptorCount=4 -> 描述符集布局 count=4 -> 写入 4 个元素 -> 校验层零报错
+    MaterialParameters {
+        Texture2D Tex
+        Vector4 Color
+    }
+    Technique {
+        VertexShader GLSL450:   TestJ3md/SamplerArray.vert
+        FragmentShader GLSL450: TestJ3md/SamplerArray.frag
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}

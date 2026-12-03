@@ -1,0 +1,17 @@
+MaterialDef SimpleGeom {
+
+    MaterialParameters {
+
+    }
+
+     Technique {
+        VertexShader GLSL330 GLSL320:   TestJ3md/Geom/SimpleGeom.vert
+        GeometryShader GLSL330 GLSL320:   TestJ3md/Geom/SimpleGeom.geom
+        FragmentShader GLSL330 GLSL320: TestJ3md/Geom/SimpleGeom.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+
+}

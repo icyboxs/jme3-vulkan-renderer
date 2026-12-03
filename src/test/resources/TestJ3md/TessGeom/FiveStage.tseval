@@ -1,0 +1,16 @@
+#import "Common/ShaderLib/GLSLCompat.glsllib"
+
+layout(triangles, equal_spacing, ccw) in;
+
+in vec3 vColorOut[];
+out vec3 vColorTese;
+
+void main() {
+    vec3 p = gl_TessCoord.x * gl_in[0].gl_Position.xyz
+            + gl_TessCoord.y * gl_in[1].gl_Position.xyz
+            + gl_TessCoord.z * gl_in[2].gl_Position.xyz;
+    vColorTese = gl_TessCoord.x * vColorOut[0]
+            + gl_TessCoord.y * vColorOut[1]
+            + gl_TessCoord.z * vColorOut[2];
+    gl_Position = vec4(p, 1.0);
+}

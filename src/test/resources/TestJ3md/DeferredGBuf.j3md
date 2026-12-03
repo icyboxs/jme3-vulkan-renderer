@@ -1,0 +1,14 @@
+MaterialDef Deferred GBuffer {
+    // 延迟渲染的 G-buffer pass：把 albedo 与法线写进两个颜色附件。
+    // 注意：3.10.0-beta3 没有 GBuf.j3md / DeferredLightingFilter，
+    // 本文件是测试用等价实现（见 TestJ3md/DeferredShade.j3md）。
+    MaterialParameters {
+    }
+    Technique {
+        VertexShader GLSL450:   TestJ3md/DeferredGBuf.vert
+        FragmentShader GLSL450: TestJ3md/DeferredGBuf.frag
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}

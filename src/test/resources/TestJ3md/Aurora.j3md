@@ -1,0 +1,22 @@
+MaterialDef Simple {
+    //This is the complete list of user defined uniforms to be used in the
+    //shaders
+    MaterialParameters {
+        Vector4 Color
+        Float Time
+    }
+    Technique {
+        //This is where the vertex and fragment shader files are
+        //specified
+        VertexShader GLSL100 GLSL120 GLSL130 GLSL150 GLSL450:   TestJ3md/AuroraVertex.vert
+        FragmentShader GLSL100 GLSL120 GLSL130 GLSL150 GLSL450: TestJ3md/AuroraFrag.frag
+        //This is where you specify which global uniform you need for your
+        //shaders
+        WorldParameters {
+            WorldViewProjectionMatrix
+            Resolution
+            Time
+        }
+    }
+
+}

@@ -1,0 +1,299 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+    id 'signing'
+}
+
+group = 'io.github.icyboxs'
+// The release version. The Central Portal snapshot repository needs a -SNAPSHOT version,
+// which is passed explicitly instead of being baked in here:
+//   .\gradlew publishAllPublicationsToSnapshotsRepository -PsnapshotVersion=0.0.4-SNAPSHOT
+version = findProperty('snapshotVersion') ?: '0.0.5'
+
+// Published coordinates are io.github.icyboxs:jme3-lwjgl3-vulkan; keep the local jar name
+// in sync so build/libs and the published file names never disagree.
+def publishedName = 'jme3-lwjgl3-vulkan'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+// Stable module name for JPMS consumers (the jar is not a full module yet).
+tasks.withType(Jar).configureEach {
+    archiveBaseName = publishedName
+    // Byte-identical rebuilds: no entry timestamps, stable ordering.
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+    manifest {
+        attributes('Automatic-Module-Name': 'io.github.icyboxs.jme3.vulkan')
+    }
+    // This is a binary distribution: sources, docs, IDE metadata and logs must never
+    // leak into it. Runtime assets (com/jme3/asset/Vulkan.cfg) are kept.
+    exclude '**/*.java'
+    exclude '**/*.kt'
+    exclude '**/.DS_Store'
+    exclude '**/Thumbs.db'
+    exclude '**/*.log'
+    exclude '**/*.iml'
+    exclude '**/.idea/**'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 11
+    options.encoding = 'UTF-8'
+    options.compilerArgs.addAll(['-Werror', '-Xlint:unchecked', '-Xlint:-options'])
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    jmeVersion = '3.10.0-beta3'
+    lwjglVersion = '3.4.3'
+}
+
+dependencies {
+    api "org.jmonkeyengine:jme3-core:${jmeVersion}"
+    api "org.jmonkeyengine:jme3-desktop:${jmeVersion}"
+    api "org.jmonkeyengine:jme3-lwjgl3:${jmeVersion}"
+
+    api platform("org.lwjgl:lwjgl-bom:${lwjglVersion}")
+    api "org.lwjgl:lwjgl"
+    api "org.lwjgl:lwjgl-sdl"
+    api "org.lwjgl:lwjgl-vulkan"
+    api "org.lwjgl:lwjgl-shaderc"
+    api "org.lwjgl:lwjgl-spvc"
+    api "org.lwjgl:lwjgl-vma"
+
+    // Vulkan loader: system-provided on Windows/Linux, MoltenVK on macOS.
+    runtimeOnly "org.lwjgl:lwjgl-vulkan::natives-macos"
+    runtimeOnly "org.lwjgl:lwjgl-vulkan::natives-macos-arm64"
+
+    // Shaderc / SPIRV-Cross / VMA natives.
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::natives-windows"
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::natives-windows-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::natives-linux"
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::natives-linux-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::natives-macos"
+    runtimeOnly "org.lwjgl:lwjgl-shaderc::natives-macos-arm64"
+
+    runtimeOnly "org.lwjgl:lwjgl-spvc::natives-windows"
+    runtimeOnly "org.lwjgl:lwjgl-spvc::natives-windows-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-spvc::natives-linux"
+    runtimeOnly "org.lwjgl:lwjgl-spvc::natives-linux-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-spvc::natives-macos"
+    runtimeOnly "org.lwjgl:lwjgl-spvc::natives-macos-arm64"
+
+    runtimeOnly "org.lwjgl:lwjgl-vma::natives-windows"
+    runtimeOnly "org.lwjgl:lwjgl-vma::natives-windows-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-vma::natives-linux"
+    runtimeOnly "org.lwjgl:lwjgl-vma::natives-linux-arm64"
+    runtimeOnly "org.lwjgl:lwjgl-vma::natives-macos"
+    runtimeOnly "org.lwjgl:lwjgl-vma::natives-macos-arm64"
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation "org.jmonkeyengine:jme3-effects:${jmeVersion}"
+    testImplementation "org.jmonkeyengine:jme3-terrain:${jmeVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+}
+
+tasks.register('runVulkan', JavaExec) {    description = 'Runs a demo application with the Vulkan backend.'
+    group = 'application'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.jme3.renderer.vulkan.VulkanLauncher'
+    args project.findProperty('example') ?: 'com.jme3.lwjgl.test.VulkanStockLightingTest'
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}
+
+/**
+ * GPU smoke run: launches every demo in its own JVM with validation layers on and
+ * fails when a demo crashes, times out, or logs a Vulkan validation error.
+ *
+ * <pre>
+ * .\gradlew gpuSmoke                          # 60 frames per demo
+ * .\gradlew gpuSmoke -PgpuSmokeFrames=300     # longer soak
+ * .\gradlew gpuSmoke "-PgpuSmokeOnly=VulkanMsaaTest,VulkanMrtTest"
+ * </pre>
+ *
+ * Per-demo stdout/stderr is written to build/gpu-smoke/&lt;Demo&gt;.log.
+ */
+tasks.register('gpuSmoke', JavaExec) {
+    description = 'Runs every Vulkan demo with validation layers enabled and fails on VK errors.'
+    group = 'verification'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.jme3.renderer.vulkan.GpuSmokeRunner'
+    args '--frames=' + (project.findProperty('gpuSmokeFrames') ?: '60')
+    def only = project.findProperty('gpuSmokeOnly')
+    if (only) {
+        args '--only=' + only
+    }
+    // Child JVMs get -XstartOnFirstThread themselves (see GpuSmokeRunner); this
+    // process only spawns them, so it must not take that flag.
+}
+
+/**
+ * Documentation drift gate: fails when a class under src/main/java is never
+ * mentioned in TECHNICAL_DOC.md. Keeps the 3.7k-line design document honest.
+ *
+ * <pre>
+ * .\gradlew docCheck
+ * .\gradlew docCheck -PdocCheckVerbose=true
+ * </pre>
+ */
+tasks.register('docCheck') {
+    group = 'verification'
+    description = 'Fails when a src/main/java class is missing from TECHNICAL_DOC.md.'
+    def docFile = layout.projectDirectory.file('TECHNICAL_DOC.md')
+    def sourceDir = layout.projectDirectory.dir('src/main/java')
+    // Internal helpers that intentionally stay out of the design document.
+    def ignored = ['IOUtils'] as Set
+    def verbose = project.findProperty('docCheckVerbose')
+
+    doLast {
+        def text = docFile.asFile.getText('UTF-8')
+        def missing = []
+        def scanned = 0
+        fileTree(sourceDir).matching { include '**/*.java' }.files.sort().each { file ->
+            def name = file.name.substring(0, file.name.length() - '.java'.length())
+            if (ignored.contains(name)) {
+                return
+            }
+            scanned++
+            def matcher = (text =~ ('(?<![A-Za-z0-9_])' + java.util.regex.Pattern.quote(name) + '(?![A-Za-z0-9_])'))
+            if (!matcher.find()) {
+                missing << "${name}  (${project.relativePath(file)})"
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new GradleException("docCheck: ${missing.size()} of ${scanned} classes are not "
+                    + "mentioned in TECHNICAL_DOC.md:\n  " + missing.join('\n  '))
+        }
+        if (verbose) {
+            println "docCheck: all ${scanned} classes are mentioned in TECHNICAL_DOC.md"
+        } else {
+            println "docCheck: ok (${scanned} classes documented)"
+        }
+    }
+}
+
+/*
+ * Binary-only distribution.
+ *
+ * Maven Central requires <artifact>-sources.jar and <artifact>-javadoc.jar next to every
+ * binary, and explicitly allows placeholder jars for closed-source projects
+ * (https://central.sonatype.org/faq/closed-source/). Both placeholders therefore carry
+ * only the license; no .java file is ever published.
+ */
+def placeholderJar = { String classifier, String taskName ->
+    tasks.register(taskName, Jar) {
+        archiveClassifier = classifier
+        from('LICENSE')
+    }
+}
+placeholderJar 'sources', 'sourcesJar'
+placeholderJar 'javadoc', 'javadocJar'
+
+// Same credential sources as settings.gradle: environment first (CI), then the user-level
+// gradle.properties (centralUsername / centralPassword). Never the tracked project file.
+def centralUsername = System.getenv('CENTRAL_USERNAME') ?: findProperty('centralUsername')
+def centralPassword = System.getenv('CENTRAL_PASSWORD') ?: findProperty('centralPassword')
+
+// Signing is optional locally so `publishToMavenLocal` works without a key, but a release
+// build that has credentials must sign every artifact (Central rejects unsigned uploads).
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+            artifactId = publishedName
+            artifact tasks.named('sourcesJar')
+            artifact tasks.named('javadocJar')
+            pom {
+                name = 'jme3-lwjgl3-vulkan'
+                description = 'Vulkan renderer backend for jMonkeyEngine 3.10.0-beta3. ' +
+                        'Distributed as a binary jar (sources are not published).'
+                url = 'https://www.icyboxs.com'
+                licenses {
+                    license {
+                        name = 'New BSD (3-clause) License'
+                        url = 'http://opensource.org/licenses/BSD-3-Clause'
+                    }
+                }
+                developers {
+                    developer {
+                        id = 'icyboxs'
+                        name = 'icyboxs'
+                        email = 'icyboxs@users.noreply.github.com'
+                        url = 'https://github.com/icyboxs'
+                    }
+                }
+                scm {
+                    // The module is distributed binary-only; the source repository is private.
+                    connection = 'scm:git:https://github.com/icyboxs/jme3-vulkan-renderer.git'
+                    developerConnection = 'scm:git:ssh://git@github.com/icyboxs/jme3-vulkan-renderer.git'
+                    url = 'https://www.icyboxs.com'
+                }
+            }
+        }
+    }
+    // Local verification target. Central uploads go through nmcp (settings.gradle):
+    //   .\gradlew publishAggregationToCentralPortal
+    //
+    // Snapshots go to the Central Portal snapshot repository instead. It accepts any number
+    // of re-uploads of the same -SNAPSHOT version (each one gets a timestamped build plus a
+    // refreshed maven-metadata.xml), which is exactly what repo1.maven.org does not allow
+    // for released versions. Repo1 never mirrors this repository, so consumers must add it.
+    repositories {
+        mavenLocal()
+        maven {
+            name = 'snapshots'
+            url = 'https://central.sonatype.com/repository/maven-snapshots/'
+            if (centralUsername) {
+                credentials {
+                    username = centralUsername
+                    password = centralPassword
+                }
+            }
+        }
+    }
+}
+
+// Guard rail: the snapshot repository rejects release versions, and a release accidentally
+// published as a snapshot (or vice versa) is hard to clean up. Fail before uploading.
+tasks.withType(org.gradle.api.publish.maven.tasks.PublishToMavenRepository).configureEach {
+    if (repository.name == 'snapshots') {
+        doFirst {
+            if (!project.version.toString().endsWith('-SNAPSHOT')) {
+                throw new GradleException(
+                        "Snapshot publishing requires a -SNAPSHOT version (current: ${project.version}). " +
+                        "Pass -PsnapshotVersion=0.0.4-SNAPSHOT")
+            }
+        }
+    }
+}
+
+// Signing stays optional locally so `publishToMavenLocal` works without a key, but any build
+// that has credentials must sign every artifact (Central rejects unsigned uploads).
+//   local:  signingKeyFile / signingPassword in %USERPROFILE%\.gradle\gradle.properties
+//   CI:     SIGNING_KEY / SIGNING_PASSWORD secrets
+def signingKeyFile = findProperty('signingKeyFile') as String
+def signingKey = System.getenv('SIGNING_KEY') ?: (signingKeyFile ? file(signingKeyFile).getText('UTF-8') : null)
+def signingPassword = System.getenv('SIGNING_PASSWORD') ?: (findProperty('signingPassword') as String)
+
+if (signingKey) {
+    signing {
+        required = true
+        useInMemoryPgpKeys(signingKey, signingPassword)
+        sign publishing.publications.mavenJava
+    }
+}
+

@@ -1,0 +1,16 @@
+MaterialDef Deferred Shade {
+    // 延迟着色合成 pass：读取 G-buffer 的 albedo/法线/深度，做一次方向光光照。
+    // 3.10.0-beta3 没有可用的 DeferredLightingFilter，这里用全屏 Quad 手工合成。
+    MaterialParameters {
+        Texture2D AlbedoBuffer
+        Texture2D NormalBuffer
+        Texture2D DepthBuffer
+    }
+    Technique {
+        VertexShader GLSL450:   TestJ3md/DeferredShade.vert
+        FragmentShader GLSL450: TestJ3md/DeferredShade.frag
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}

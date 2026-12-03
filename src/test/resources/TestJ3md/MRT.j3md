@@ -1,0 +1,13 @@
+MaterialDef MRT {
+    MaterialParameters {
+        Texture2D Map
+    }
+
+    Technique {
+        VertexShader GLSL150: TestJ3md/MRT.vert
+        FragmentShader GLSL150: TestJ3md/MRT.frag
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}

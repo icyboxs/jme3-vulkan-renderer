@@ -1,0 +1,17 @@
+MaterialDef FiveStage {
+
+    MaterialParameters {
+    }
+
+    Technique {
+        VertexShader GLSL450:                 TestJ3md/TessGeom/FiveStage.vert
+        TessellationControlShader GLSL450:    TestJ3md/TessGeom/FiveStage.tsctrl
+        TessellationEvaluationShader GLSL450: TestJ3md/TessGeom/FiveStage.tseval
+        GeometryShader GLSL450:               TestJ3md/TessGeom/FiveStage.geom
+        FragmentShader GLSL450:               TestJ3md/TessGeom/FiveStage.frag
+
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}

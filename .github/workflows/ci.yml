@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build + CPU tests + docCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The build targets Java 11 bytecode but needs a modern JDK to run javac.
+      - name: Build, test, docs gate
+        run: ./gradlew build docCheck --no-daemon --stacktrace
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            build/reports/tests/test
+            build/test-results/test
+          if-no-files-found: ignore
+
+  # Requires a self-hosted runner with a Vulkan 1.2 GPU, up-to-date drivers and
+  # VK_LAYER_KHRONOS_validation installed. Trigger manually:
+  #   gh workflow run CI --ref <branch>
+  gpu-smoke:
+    name: gpuSmoke (31 demos, validation layers)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [ self-hosted, vulkan ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run every demo with validation enabled
+        run: ./gradlew gpuSmoke --no-daemon --stacktrace
+
+      - name: Upload per-demo logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-smoke-logs
+          path: build/gpu-smoke
+          if-no-files-found: ignore

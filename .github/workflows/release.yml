@@ -1,0 +1,52 @@
+name: Release
+
+# Publishes the jar to Maven Central through the Central Portal.
+# The upload is USER_MANAGED: it stops at https://central.sonatype.com/publishing
+# where the deployment must be released by hand (validate it first, then Publish).
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: publish to Maven Central
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Keep gradlew executable
+        run: chmod +x gradlew
+
+      # Maven Central versions are immutable: a tag that disagrees with build.gradle
+      # would burn a version number that can never be reused.
+      - name: Verify the tag matches build.gradle
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -euo pipefail
+          version="$(sed -n "s/^version = '\(.*\)'/\1/p" build.gradle | head -n1)"
+          tag="${GITHUB_REF_NAME#v}"
+          echo "build.gradle=$version tag=$tag"
+          test "$version" = "$tag"
+
+      - name: Build, test, docs gate
+        run: ./gradlew build docCheck --no-daemon --stacktrace
+
+      - name: Upload the deployment to the Central Portal
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./gradlew publishAggregationToCentralPortal --no-daemon --stacktrace

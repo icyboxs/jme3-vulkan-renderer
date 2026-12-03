@@ -1,0 +1,32 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'com.gradleup.nmcp.settings' version '1.6.2'
+}
+
+rootProject.name = 'jme3-vulkan-renderer'
+
+// Maven Central credentials. Environment variables win (CI); otherwise the user-level
+// %USERPROFILE%\.gradle\gradle.properties entries centralUsername / centralPassword are used.
+// Never put them in the repository's own gradle.properties, which is tracked by git.
+def centralUsername = System.getenv('CENTRAL_USERNAME') ?: providers.gradleProperty('centralUsername').getOrNull()
+def centralPassword = System.getenv('CENTRAL_PASSWORD') ?: providers.gradleProperty('centralPassword').getOrNull()
+
+nmcpSettings {
+    centralPortal {
+        if (centralUsername) {
+            username = centralUsername
+        }
+        if (centralPassword) {
+            password = centralPassword
+        }
+        // USER_MANAGED stops at the portal so the deployment can be inspected before it is
+        // released to Maven Central. Switch to 'AUTOMATIC' once the release flow is trusted.
+        publishingType = 'USER_MANAGED'
+    }
+}

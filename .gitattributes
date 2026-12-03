@@ -1,0 +1,18 @@
+# Line endings: store LF in the repository and check it out as LF on every
+# platform, so builds and diffs are identical on Windows and POSIX.
+* text=auto eol=lf
+
+# Windows batch scripts must keep CRLF or cmd.exe misparses them.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never apply text conversion.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ktx binary
+*.dds binary
+*.bin binary
+*.jar binary
+*.spv binary

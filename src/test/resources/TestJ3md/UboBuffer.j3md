@@ -1,0 +1,13 @@
+MaterialDef UboBuffer {
+    MaterialParameters {
+        Texture2D Map
+    }
+
+    Technique {
+        VertexShader GLSL450: TestJ3md/UboBuffer.vert
+        FragmentShader GLSL450: TestJ3md/UboBuffer.frag
+        WorldParameters {
+            WorldViewProjectionMatrix
+        }
+    }
+}
